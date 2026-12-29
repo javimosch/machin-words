@@ -1,5 +1,8 @@
 # machin-words
 
+
+Site: **https://javimosch.github.io/machin-words/**
+
 A fast **`\w+` word counter** for source trees, written in **[machin](https://github.com/javimosch/machin)** (MFL). Counts runs of `[A-Za-z0-9_]` — the tokens a regex search for `\w+` reports — across files and directories. Single native binary, links only libc.
 
 Part of [**awesome-machin**](https://github.com/javimosch/awesome-machin) — the machin ecosystem.
