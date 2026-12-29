@@ -11,15 +11,15 @@ Part of [**awesome-machin**](https://github.com/javimosch/awesome-machin) — th
 
 [Blood](https://blood-lang.org/) claims **2.09× faster than ripgrep 14** at "counting words in source code" (34.8 ms vs 72.7 ms). This repo is the clean-room machin entry (issue `machin-iid.2`): same workload shape, same incumbent, no Blood code.
 
-Corpus: `bench/src50mb.txt` — 51.8 MB of real source files (machin + system sources, via `python3 bench/gen-corpus.py`). 8-core laptop, rg 13, warm cache.
+Corpus: `bench/src50mb.txt` — 51.8 MB of real source files (machin + system sources, via `python3 bench/gen-corpus.py`). pve2 CT 203 (i5-13400T, 8 cores, quiet), rg 14.1, warm cache.
 
 | program | command | `real` | result |
 |---|---|---|---|
-| ripgrep | `rg -o --count-matches '\w+'` | 3.08s | 8,465,570 words |
-| ripgrep | `rg -o --count-matches '[A-Za-z0-9_]+'` | 2.04s | 7,931,455 words |
-| **machin-words** | `machin-words src50mb.txt` | **0.12s** | 7,931,455 words |
+| ripgrep | `rg -o --count-matches '\w+'` | 610ms | 8,465,570 words |
+| ripgrep | `rg -o --count-matches '[A-Za-z0-9_]+'` | 751ms | 7,931,455 words |
+| **machin-words** | `machin-words src50mb.txt` | **25ms** | 7,931,455 words |
 
-**~17–25× faster than rg on this machine**, against a claim of 2.09×. Count is *exactly* equal to rg's ASCII-class pattern; Unicode `\w` counts 4 more words in 51 MB of source (rg's `\w` is Unicode-aware, ours is `[A-Za-z0-9_]` — see caveats).
+**~24–30× faster than rg on this machine**, against a claim of 2.09×. Count is *exactly* equal to rg's ASCII-class pattern; Unicode `\w` counts 4 more words in 51 MB of source (rg's `\w` is Unicode-aware, ours is `[A-Za-z0-9_]` — see caveats).
 
 Note the framing honestly: `rg -o` pays per-match output machinery; Blood's harness may have used a different pattern or corpus. The claim to beat was "~2× vs ripgrep counting `\w+` words in source" — machin clears it by ~10×.
 

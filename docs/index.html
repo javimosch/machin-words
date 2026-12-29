@@ -7,7 +7,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:title" content="machin-words — fast \w+ word counter in MFL">
-<meta property="og:description" content="~25x faster than ripgrep counting \w+ words in 50MB of source code. Beats Blood's 2.09x claim.">
+<meta property="og:description" content="~24-30x faster than ripgrep counting \w+ words in 50MB of source code. Beats Blood's 2.09x claim.">
 <meta property="og:image" content="https://javimosch.github.io/machin-words/og.png">
 <style>
 body{background:#0a0c10;color:#e6edf3;font-family:ui-monospace,Menlo,Consolas,monospace;max-width:820px;margin:0 auto;padding:48px 24px;line-height:1.6}
@@ -39,14 +39,14 @@ footer{color:#8b97a4;font-size:13px;margin-top:48px;border-top:1px solid #222932
 <b>Benchmark — beating Blood's claim.</b>
 <a href="https://blood-lang.org/">Blood</a> claims <b>2.09× faster than ripgrep 14</b>
 at counting words in source code. Clean-room machin entry: 51.8 MB of real
-source files, 8-core laptop, rg 13, warm cache.
+source files, pve2 CT 203 (i5-13400T, 8 cores, quiet), rg 14.1, warm cache.
 <table>
 <tr><th>program</th><th>command</th><th>real</th></tr>
-<tr><td>ripgrep</td><td><code>rg -o --count-matches '\w+'</code></td><td>3.08s</td></tr>
-<tr><td>ripgrep</td><td><code>rg -o --count-matches '[A-Za-z0-9_]+'</code></td><td>2.04s</td></tr>
-<tr><td><b>machin-words</b></td><td><code>machin-words src50mb.txt</code></td><td><b>0.12s</b></td></tr>
+<tr><td>ripgrep</td><td><code>rg -o --count-matches '\w+'</code></td><td>610ms</td></tr>
+<tr><td>ripgrep</td><td><code>rg -o --count-matches '[A-Za-z0-9_]+'</code></td><td>751ms</td></tr>
+<tr><td><b>machin-words</b></td><td><code>machin-words src50mb.txt</code></td><td><b>25ms</b></td></tr>
 </table>
-<p><span class="win">~17–25× faster than ripgrep</span>, against a claim of
+<p><span class="win">~24–30× faster than ripgrep</span>, against a claim of
 2.09× — the count is exactly equal to rg's ASCII-class pattern (7,931,455
 words; Unicode <code>\w</code> counts 4 more, documented caveat).</p>
 </div>
