@@ -1,0 +1,158 @@
+// machin-words — count words (\w+ tokens) in source files, fast.
+// Clean-room entry against Blood's claim: "2.09x faster than ripgrep 14
+// at counting words in source code".
+//
+// A word is a maximal run of [A-Za-z0-9_] (rg's \w is Unicode-aware; over
+// source code the difference is negligible — see README caveats). We count
+// word-start events: isword(b[i]) && !isword(b[i-1]). A word split across
+// a worker's byte range still has exactly one start byte, so the sum over
+// ranges is exact — no boundary fixups needed.
+
+extern "c" { header "unistd.h" fn sysconf(i32) i64 }
+
+type WRes struct {
+    file string
+    words int
+}
+
+func isword(c) {
+    return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95
+}
+
+// countrange counts word starts in base[lo:hi] of a mapped file.
+func countrange(base, lo, hi) {
+    n := 0
+    inw := lo > 0 && isword(peek_u8(base, lo - 1))
+    i := lo
+    for i < hi {
+        w := isword(peek_u8(base, i))
+        if w && inw == false { n = n + 1 }
+        inw = w
+        i = i + 1
+    }
+    return n
+}
+
+func rangeworker(b, l, h, ch) {
+    ch <- countrange(b, l, h)
+}
+
+func fileshard(idx, fs, nw, ch) {
+    j := idx
+    for j < len(fs) {
+        ch <- WRes{file: fs[j], words: countfile(fs[j], 1)}
+        j = j + nw
+    }
+}
+
+// countfile maps path and fans out to byte-range workers for big files.
+func countfile(path, workers) {
+    base, sz := mmap_file(path)
+    if base == 0 || sz == 0 { return 0 }
+    w := workers
+    if sz < 1048576 { w = 1 }
+    if w == 1 { return countrange(base, 0, sz) }
+    results := make(chan int)
+    step := (sz + w - 1) / w
+    spawned := 0
+    i := 0
+    for i < w {
+        lo := i * step
+        if lo >= sz { break }
+        hi := lo + step
+        if hi > sz { hi = sz }
+        go rangeworker(base, lo, hi, results)
+        spawned = spawned + 1
+        i = i + 1
+    }
+    total := 0
+    for spawned > 0 {
+        total = total + <-results
+        spawned = spawned - 1
+    }
+    return total
+}
+
+// gather collects regular files from args (dirs walked recursively,
+// symlinks not followed, dot-directories skipped like rg does).
+func gather(path, out) {
+    kind, _, _ := stat(path)
+    if kind == 1 {
+        out = append(out, path)
+        return out
+    }
+    if kind != 2 { return out }
+    if is_symlink(path) { return out }
+    ents := list_dir(path)
+    ei := 0
+    for ei < len(ents) {
+        e := ents[ei]
+        if len(e) > 0 && e[0:1] == "." { ei = ei + 1; continue }
+        out = gather(path + "/" + e, out)
+        ei = ei + 1
+    }
+    return out
+}
+
+func main() {
+    argv := args()
+    paths := []string{}
+    verbose := false
+    i := 1 // argv[0] is the program itself
+    for i < len(argv) {
+        a := argv[i]
+        if a == "-l" || a == "--files" { verbose = true; i = i + 1; continue }
+        if a == "-h" || a == "--help" {
+            println("usage: machin-words [-l|--files] FILE|DIR...")
+            println("count \\w+ word tokens (runs of [A-Za-z0-9_]); dirs are walked recursively")
+            return
+        }
+        paths = append(paths, a)
+        i = i + 1
+    }
+    if len(paths) == 0 {
+        eprintln("machin-words: no input")
+        exit(2)
+    }
+    files := []string{}
+    pi := 0
+    for pi < len(paths) {
+        files = gather(paths[pi], files)
+        pi = pi + 1
+    }
+    if len(files) == 0 {
+        println(0)
+        return
+    }
+    workers := int(sysconf(84)) // _SC_NPROCESSORS_ONLN
+    if workers < 1 { workers = 1 }
+    if workers > 16 { workers = 16 }
+    // shard the file list across workers; each worker mmaps its files serially
+    w := workers
+    if len(files) < w { w = len(files) }
+    results := make(chan WRes)
+    spawned := 0
+    i = 0
+    for i < w {
+        go fileshard(i, files, w, results)
+        spawned = spawned + 1
+        i = i + 1
+    }
+    // single-file case: parallelize inside the file instead
+    if len(files) == 1 {
+        n := countfile(files[0], workers)
+        if verbose { println(files[0] + "\t" + str(n)) }
+        println(n)
+        for spawned > 0 { spawned = spawned - 1 }
+        return
+    }
+    total := 0
+    got := 0
+    for got < len(files) {
+        r := <-results
+        total = total + r.words
+        if verbose { println(r.file + "\t" + str(r.words)) }
+        got = got + 1
+    }
+    println(total)
+}
