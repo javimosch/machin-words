@@ -7,21 +7,19 @@ A fast **`\w+` word counter** for source trees, written in **[machin](https://gi
 
 Part of [**awesome-machin**](https://github.com/javimosch/awesome-machin) — the machin ecosystem.
 
-## Benchmark — beating Blood's claim
+## Benchmark
 
 [Blood](https://blood-lang.org/) claims **2.09× faster than ripgrep 14** at "counting words in source code" (34.8 ms vs 72.7 ms). This repo is the clean-room machin entry (issue `machin-iid.2`): same workload shape, same incumbent, no Blood code.
 
-Corpus: `bench/src50mb.txt` — 51.8 MB of real source files (machin + system sources, via `python3 bench/gen-corpus.py`). pve2 CT 203 (i5-13400T, 8 cores, quiet), rg 14.1, warm cache.
+Counting `[A-Za-z0-9_]+` in a 52.5 MB file of source code, i5-13400T, median of 21:
 
-| program | command | `real` | result |
-|---|---|---|---|
-| ripgrep | `rg -o --count-matches '\w+'` | 610ms | 8,465,570 words |
-| ripgrep | `rg -o --count-matches '[A-Za-z0-9_]+'` | 751ms | 7,931,455 words |
-| **machin-words** | `machin-words src50mb.txt` | **25ms** | 7,931,455 words |
+| program | 1 core | 8 logical CPUs |
+|---|---:|---:|
+| machin-words (`-O2`, as `build.sh`) | 118 ms | 36 ms |
+| Blood `bgrep -o --count-matches` (`--lto full`, native) | 403 ms | 122 ms |
+| ripgrep 14.1 `-o --count-matches` | 762 ms | 759 ms (one thread on a single file) |
 
-**~24–30× faster than rg on this machine**, against a claim of 2.09×. Count is *exactly* equal to rg's ASCII-class pattern; Unicode `\w` counts 4 more words in 51 MB of source (rg's `\w` is Unicode-aware, ours is `[A-Za-z0-9_]` — see caveats).
-
-Note the framing honestly: `rg -o` pays per-match output machinery; Blood's harness may have used a different pattern or corpus. The claim to beat was "~2× vs ripgrep counting `\w+` words in source" — machin clears it by ~10×.
+That is 3.4x faster than `bgrep`, and 6.5x (one core) to 21x (8 CPUs) faster than ripgrep. Most of the gain over `bgrep` comes from a purpose-built loop: the same loop written by us in Blood takes 138 ms on one core (1.18x machin's 117 ms in that run). machin-words does no bounds checking.
 
 ## How it's fast
 
@@ -47,10 +45,10 @@ machin-words -l src/                 # per-file counts
 machin-words main.c util.c tests/    # mix files and dirs
 ```
 
-Hidden/dot entries are skipped (like rg); symlinks are not followed.
+Hidden/dot entries are skipped and symlinks found while walking are not followed (like rg); a symlink named on the command line is followed. Binary files are counted and `.gitignore` is not read, unlike rg. Tests: `tests/test.py ./machin-words` (oracle: Python `re`).
 
 ## Caveats
 
-- `\w` here is ASCII `[A-Za-z0-9_]`. rg's `\w` is Unicode-aware; over real source the counts diverge by ~1e-6 (4 words in 51 MB). For pure-ASCII corpora they are identical.
+- `\w` here is ASCII `[A-Za-z0-9_]`. rg's `\w` is Unicode-aware; on the benchmark file the counts differ by 52 (5,516,072 ASCII, 5,516,124 Unicode). For pure-ASCII input they are identical.
 - rg is asked to *count matches* (`-o --count-matches`), which carries per-match overhead — fair, since that's the workload Blood describes ("counting words").
 - Experimental dogfooding repo; not audited, no Unicode segmentation.
