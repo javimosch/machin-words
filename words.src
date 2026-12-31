@@ -73,8 +73,9 @@ func countfile(path, workers) {
     return total
 }
 
-// gather collects regular files from args (dirs walked recursively,
-// symlinks not followed, dot-directories skipped like rg does).
+// gather collects regular files from args (dirs walked recursively, dot
+// entries skipped and symlinks found during the walk not followed, like rg).
+// A symlink named on the command line is followed, also like rg.
 func gather(path, out) {
     kind, _, _ := stat(path)
     if kind == 1 {
@@ -82,13 +83,14 @@ func gather(path, out) {
         return out
     }
     if kind != 2 { return out }
-    if is_symlink(path) { return out }
     ents := list_dir(path)
     ei := 0
     for ei < len(ents) {
         e := ents[ei]
         if len(e) > 0 && e[0:1] == "." { ei = ei + 1; continue }
-        out = gather(path + "/" + e, out)
+        child := path + "/" + e
+        // test the link itself first: stat follows it
+        if is_symlink(child) == false { out = gather(child, out) }
         ei = ei + 1
     }
     return out
@@ -127,24 +129,21 @@ func main() {
     workers := int(sysconf(84)) // _SC_NPROCESSORS_ONLN
     if workers < 1 { workers = 1 }
     if workers > 16 { workers = 16 }
-    // shard the file list across workers; each worker mmaps its files serially
-    w := workers
-    if len(files) < w { w = len(files) }
-    results := make(chan WRes)
-    spawned := 0
-    i = 0
-    for i < w {
-        go fileshard(i, files, w, results)
-        spawned = spawned + 1
-        i = i + 1
-    }
-    // single-file case: parallelize inside the file instead
+    // single file: parallelize inside the file
     if len(files) == 1 {
         n := countfile(files[0], workers)
         if verbose { println(files[0] + "\t" + str(n)) }
         println(n)
-        for spawned > 0 { spawned = spawned - 1 }
         return
+    }
+    // shard the file list across workers; each worker mmaps its files serially
+    w := workers
+    if len(files) < w { w = len(files) }
+    results := make(chan WRes)
+    i = 0
+    for i < w {
+        go fileshard(i, files, w, results)
+        i = i + 1
     }
     total := 0
     got := 0
