@@ -11,7 +11,7 @@ Part of [**awesome-machin**](https://github.com/javimosch/awesome-machin) — th
 
 [Blood](https://blood-lang.org/) claims **2.09× faster than ripgrep 14** at "counting words in source code" (34.8 ms vs 72.7 ms). This repo is the clean-room machin entry (issue `machin-iid.2`): same workload shape, same incumbent, no Blood code.
 
-Counting `[A-Za-z0-9_]+` in a 52.5 MB file of source code, i5-13400T, median of 21:
+Counting `[A-Za-z0-9_]+` in a 52.5 MB file of source code, i5-13400T (shared machine), median of 21. The file is not reproducible from this repo: `bench/gen-corpus.py` reads local directories.
 
 | program | 1 core | 8 logical CPUs |
 |---|---:|---:|
@@ -19,7 +19,7 @@ Counting `[A-Za-z0-9_]+` in a 52.5 MB file of source code, i5-13400T, median of 
 | Blood `bgrep -o --count-matches` (`--lto full`, native) | 403 ms | 122 ms |
 | ripgrep 14.1 `-o --count-matches` | 762 ms | 759 ms (one thread on a single file) |
 
-That is 3.4x faster than `bgrep`, and 6.5x (one core) to 21x (8 CPUs) faster than ripgrep. Most of the gain over `bgrep` comes from a purpose-built loop: the same loop written by us in Blood takes 138 ms on one core (1.18x machin's 117 ms in that run). machin-words does no bounds checking.
+That is 3.4x faster than `bgrep`, and 6.5x (one core) to 21x (8 CPUs) faster than ripgrep. Repeat runs gave 3.3x to 3.6x over `bgrep` on one core and 3.4x to 4.6x on 8 CPUs. Most of the gain over `bgrep` comes from a purpose-built loop: the same loop written by us in Blood took 1.18x to 1.31x as long as machin-words on one core. machin-words does no bounds checking.
 
 ## How it's fast
 
@@ -45,7 +45,7 @@ machin-words -l src/                 # per-file counts
 machin-words main.c util.c tests/    # mix files and dirs
 ```
 
-Hidden/dot entries are skipped and symlinks found while walking are not followed (like rg); a symlink named on the command line is followed. Binary files are counted and `.gitignore` is not read, unlike rg. Tests: `tests/test.py ./machin-words` (oracle: Python `re`).
+Hidden/dot entries are skipped and symlinks found while walking are not followed (like rg); a symlink named on the command line is followed. Binary files are counted and `.gitignore` is not read, unlike rg. A file that cannot be read counts as 0, without a warning. Tests: `tests/test.py ./machin-words` (oracle: Python `re`).
 
 ## Caveats
 
